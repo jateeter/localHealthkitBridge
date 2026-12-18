@@ -72,8 +72,8 @@ to guard against the known parity regressions.
 The default mobile configuration is:
 
 - Local PIM base URL: `http://localhost:18080`
-- CSS issuer URL: `http://css.localhost:13000/`
-- Owner storage IRI: `http://css.localhost:13000/jateeter/`
+- CSS issuer URL: `https://css.localhost:13000/`
+- Owner storage IRI: `https://css.localhost:13000/jateeter/`
 
 For a physical iPhone, replace the Local PIM base URL with the notebook LAN
 address, for example `http://192.168.1.194:18080`. The app reads the PIM
