@@ -8,11 +8,13 @@
 # the profile is the owner's step (RealityEngine_CI docs/TRANSPORT_SECURITY.md).
 #
 # Usage:
-#   scripts/ca_profile.sh [--ca PATH] [--out PATH]
+#   scripts/ca_profile.sh [--ca PATH] [--out PATH] [--lane NAME]
 #
-#   --ca   the CA certificate (PEM). Default: $RE_TLS_CA, else
-#          $RE_PKI_DIR/ca/ca.crt, else ~/.reality-engine/pki/${RE_PKI_LANE:-native}/ca/ca.crt
-#   --out  where to write the profile. Default: ./RealityEngine-CA.mobileconfig
+#   --ca    the CA certificate (PEM). Default: $RE_TLS_CA, else
+#           $RE_PKI_DIR/ca/ca.crt, else ~/.reality-engine/pki/${RE_PKI_LANE:-native}/ca/ca.crt
+#   --out   where to write the profile. Default: ./RealityEngine-CA.mobileconfig
+#   --lane  lane label for PayloadDisplayName (e.g. native, release). Default:
+#           inferred from the CA path (/pki/<lane>/ca/...) or $RE_PKI_LANE, else native.
 #
 # Then, on the iPhone:
 #   1. AirDrop the .mobileconfig to the phone (or open it from Files) and
@@ -28,16 +30,31 @@ set -euo pipefail
 
 CA="${RE_TLS_CA:-${RE_PKI_DIR:-$HOME/.reality-engine/pki/${RE_PKI_LANE:-native}}/ca/ca.crt}"
 OUT="RealityEngine-CA.mobileconfig"
+LANE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --ca) CA="$2"; shift 2 ;;
     --ca=*) CA="${1#*=}"; shift ;;
     --out) OUT="$2"; shift 2 ;;
     --out=*) OUT="${1#*=}"; shift ;;
-    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --lane) LANE="$2"; shift 2 ;;
+    --lane=*) LANE="${1#*=}"; shift ;;
+    -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
+
+if [ -z "$LANE" ]; then
+  case "$CA" in
+    */pki/*/ca/*)
+      LANE="${CA#*/pki/}"
+      LANE="${LANE%%/ca/*}"
+      ;;
+    *)
+      LANE="${RE_PKI_LANE:-native}"
+      ;;
+  esac
+fi
 
 [ -r "$CA" ] || { echo "no CA certificate at $CA (start a universe with RE_TLS=on, or pass --ca)" >&2; exit 1; }
 openssl x509 -in "$CA" -noout -ext basicConstraints 2>/dev/null | grep -q 'CA:TRUE' \
@@ -51,8 +68,11 @@ uuid_from() { printf '%s' "$1" | shasum -a 256 | sed -E 's/^(.{8})(.{4}).(.{3}).
 profile_uuid="$(uuid_from "profile-$fingerprint")"
 payload_uuid="$(uuid_from "payload-$fingerprint")"
 short="${fingerprint:0:16}"
+short8="${fingerprint:0:8}"
 xml_escape() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 subject_xml="$(printf '%s' "$subject" | xml_escape)"
+lane_xml="$(printf '%s' "$LANE" | xml_escape)"
+display_name="RealityEngine ${lane_xml} CA (${short8})"
 
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
@@ -77,8 +97,8 @@ cat > "$tmp" <<EOF
   <key>PayloadVersion</key><integer>1</integer>
   <key>PayloadIdentifier</key><string>org.energyos.realityengine.ca.${short}</string>
   <key>PayloadUUID</key><string>${profile_uuid}</string>
-  <key>PayloadDisplayName</key><string>RealityEngine install CA</string>
-  <key>PayloadDescription</key><string>Trusts the RealityEngine install CA (${subject_xml}, SHA-256 ${fingerprint}) so the HealthKit bridge can verify the Perception Engine over TLS 1.3. Enable full trust in Settings &gt; General &gt; About &gt; Certificate Trust Settings.</string>
+  <key>PayloadDisplayName</key><string>${display_name}</string>
+  <key>PayloadDescription</key><string>Trusts the RealityEngine ${lane_xml} CA (${subject_xml}, SHA-256 ${fingerprint}) so the HealthKit bridge can verify the Perception Engine over TLS 1.3. Enable full trust in Settings &gt; General &gt; About &gt; Certificate Trust Settings.</string>
   <key>PayloadOrganization</key><string>RealityEngine</string>
   <key>PayloadRemovalDisallowed</key><false/>
 </dict>

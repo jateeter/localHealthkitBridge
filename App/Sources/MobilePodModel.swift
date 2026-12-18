@@ -105,8 +105,8 @@ final class MobilePodModel: ObservableObject {
     }()
 
     static let defaultLocalPIMBaseURL = "http://localhost:18080"
-    static let defaultIssuerURL = "http://css.localhost:13000/"
-    static let defaultOwnerStorageIRI = "http://css.localhost:13000/jateeter/"
+    static let defaultIssuerURL = "https://css.localhost:13000/"
+    static let defaultOwnerStorageIRI = "https://css.localhost:13000/jateeter/"
 
     @Published var issuerURL: String
     @Published var storageIRI: String

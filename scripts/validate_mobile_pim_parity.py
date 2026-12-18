@@ -63,7 +63,8 @@ def main() -> int:
     ]:
         require(model, system, f"coding system URL {system}", errors)
 
-    require(model, "defaultOwnerStorageIRI = \"http://css.localhost:13000/jateeter/\"", "local owner Pod default", errors)
+    require(model, "defaultIssuerURL = \"https://css.localhost:13000/\"", "HTTPS Pod issuer default", errors)
+    require(model, "defaultOwnerStorageIRI = \"https://css.localhost:13000/jateeter/\"", "local owner Pod default", errors)
     if "localhost:13000/alice" in model:
         errors.append("placeholder alice Pod default must not be reintroduced")
 
